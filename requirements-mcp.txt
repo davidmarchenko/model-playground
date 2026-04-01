@@ -1,0 +1,3 @@
+# Requirements for the MCP server (run locally, not on Cloud Run)
+mcp>=0.9.0
+httpx>=0.26.0

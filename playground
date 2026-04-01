@@ -1,0 +1,266 @@
+#!/bin/bash
+
+# Simple command interface for Model Playground
+# Usage: ./playground <command> [args]
+
+SERVICE_URL="https://your-model-playground.run.app"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+# Colors
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+CYAN='\033[0;36m'
+NC='\033[0m'
+
+case "$1" in
+    run|r)
+        # Run inference on an image
+        if [ -z "$2" ]; then
+            echo "Usage: ./playground run <image_url> [options]"
+            echo ""
+            echo "Options:"
+            echo "  -o, --output FILE     Save to specific file"
+            echo "  --<param> VALUE       Pass parameter to model (e.g., --colormap plasma)"
+            echo "  --<flag>              Pass boolean flag to model (e.g., --invert)"
+            echo ""
+            echo "Run './playground params' to see available parameters for the current model."
+            echo ""
+            echo "Examples:"
+            echo "  ./playground run https://picsum.photos/400/300"
+            echo "  ./playground run https://example.com/photo.jpg -o result.png"
+            echo "  ./playground run https://example.com/photo.jpg --colormap plasma"
+            echo "  ./playground run https://example.com/photo.jpg --invert --colormap viridis"
+            exit 1
+        fi
+
+        IMAGE_URL="$2"
+        shift 2
+
+        # Parse options - generic parameter handling
+        OUTPUT=""
+        PARAMS=""
+        while [[ $# -gt 0 ]]; do
+            case "$1" in
+                -o|--output)
+                    OUTPUT="$2"
+                    shift 2
+                    ;;
+                --*)
+                    # Generic parameter handling: --key value or --flag
+                    PARAM_NAME="${1#--}"
+                    PARAM_NAME="${PARAM_NAME//-/_}"  # Convert dashes to underscores
+
+                    # Check if next arg is a value or another flag
+                    if [[ -n "$2" && ! "$2" =~ ^-- ]]; then
+                        # Has a value
+                        PARAMS="${PARAMS}${PARAM_NAME}=$2,"
+                        shift 2
+                    else
+                        # Boolean flag
+                        PARAMS="${PARAMS}${PARAM_NAME}=true,"
+                        shift
+                    fi
+                    ;;
+                *)
+                    echo "Unknown option: $1"
+                    echo "Run './playground params' to see available parameters."
+                    exit 1
+                    ;;
+            esac
+        done
+
+        # Build command
+        CMD="python3 ${SCRIPT_DIR}/scripts/run_inference.py ${IMAGE_URL}"
+        [ -n "$OUTPUT" ] && CMD="$CMD -o $OUTPUT"
+        [ -n "$PARAMS" ] && CMD="$CMD --params '${PARAMS%,}'"
+
+        eval $CMD
+        ;;
+
+    params|p)
+        # Fetch and display parameters from API
+        echo -e "${CYAN}Fetching parameters from service...${NC}"
+        PARAMS_JSON=$(curl -s "${SERVICE_URL}/params" 2>/dev/null)
+
+        if [ -z "$PARAMS_JSON" ] || echo "$PARAMS_JSON" | grep -q '"detail"'; then
+            echo -e "${YELLOW}Could not fetch from API. Showing cached parameters:${NC}"
+            echo ""
+            echo -e "${GREEN}depth-anything-3:${NC}"
+            echo "  --colormap NAME    gray, plasma, viridis, magma, inferno"
+            echo "  --invert           Invert depth values"
+            echo "  --max-size SIZE    Resize before processing"
+        else
+            MODEL=$(echo "$PARAMS_JSON" | python3 -c "import sys,json; print(json.load(sys.stdin).get('model','unknown'))" 2>/dev/null)
+            echo ""
+            echo -e "${GREEN}Parameters for ${MODEL}:${NC}"
+            echo ""
+            echo "$PARAMS_JSON" | python3 -c "
+import sys, json
+data = json.load(sys.stdin)
+for p in data.get('parameters', []):
+    name = p['name']
+    ptype = p['type']
+    default = p.get('default', 'None')
+    desc = p.get('description', '')
+    choices = p.get('choices')
+
+    # Format the parameter line
+    if ptype == 'bool':
+        print(f\"  --{name.replace('_', '-'):15} {desc}\")
+        print(f\"                      Default: {default}\")
+    elif choices:
+        print(f\"  --{name.replace('_', '-')} VALUE\")
+        print(f\"                      {desc}\")
+        print(f\"                      Options: {', '.join(choices)} (default: {default})\")
+    else:
+        print(f\"  --{name.replace('_', '-')} VALUE\")
+        print(f\"                      {desc}\")
+        if default is not None:
+            print(f\"                      Default: {default}\")
+    print()
+" 2>/dev/null
+        fi
+
+        echo -e "${CYAN}Examples:${NC}"
+        echo "  ./playground run https://picsum.photos/400/300 --colormap plasma"
+        echo "  ./playground run https://example.com/photo.jpg --invert"
+        echo "  ./playground run https://example.com/photo.jpg --max-size 256 --colormap viridis"
+        ;;
+
+    status|s)
+        # Check if service is running
+        echo -e "${CYAN}Checking service status...${NC}"
+        RESPONSE=$(curl -s "${SERVICE_URL}/health")
+        echo "$RESPONSE" | python3 -c "
+import sys, json
+d = json.load(sys.stdin)
+print(f\"Service: ✓ Running\")
+print(f\"Model: {d['model_name']}\")
+print(f\"Model status: {d['model_status']}\")
+gpu = d.get('gpu_type', 'unknown')
+cost = d.get('cost_per_hour', 'unknown')
+print(f\"GPU: {gpu} ({cost}/hr)\")
+" 2>/dev/null || echo "Service: ✗ Not responding"
+        ;;
+
+    stats)
+        # Show usage statistics
+        echo -e "${CYAN}Fetching usage stats...${NC}"
+        RESPONSE=$(curl -s "${SERVICE_URL}/stats" 2>/dev/null)
+
+        if [ -z "$RESPONSE" ] || echo "$RESPONSE" | grep -q '"detail"'; then
+            echo "Could not fetch stats. Is the service running?"
+            echo "Try: ./playground status"
+        else
+            echo ""
+            echo "$RESPONSE" | python3 -c "
+import sys, json
+d = json.load(sys.stdin)
+cost = d.get('cost_estimate', {})
+gpu = d.get('gpu_type', 'nvidia-l4')
+
+print('Usage Statistics')
+print('=' * 40)
+print(f\"Total requests:      {d['total_requests']}\")
+print(f\"Successful:          {d['successful_requests']}\")
+print(f\"Failed:              {d['failed_requests']}\")
+print(f\"Avg inference time:  {d['avg_inference_time_ms']:.0f}ms\")
+print(f\"Running since:       {d['started_at'][:19]}\")
+print()
+print('Cost Info')
+print('-' * 40)
+print(f\"GPU type:            {gpu}\")
+print(f\"Hourly rate:         {cost.get('hourly_rate', 'N/A')}\")
+print(f\"Session duration:    {cost.get('session_hours', 0):.2f} hours\")
+print(f\"Session cost:        {cost.get('session_cost', 'N/A')}\")
+print(f\"Note: {cost.get('note', 'Scales to zero when idle')}\")
+print()
+if d.get('recent_requests'):
+    print('Recent Requests')
+    print('-' * 40)
+    for r in d['recent_requests'][-5:]:
+        status = '✓' if r['status'] == 'success' else '✗'
+        print(f\"{status} {r['request_id']} - {r['duration_ms']:.0f}ms\")
+" 2>/dev/null
+        fi
+        ;;
+
+    logs|l)
+        # View recent logs
+        echo -e "${CYAN}Recent logs:${NC}"
+        "${SCRIPT_DIR}/logs.sh" "${2:-model-playground}"
+        ;;
+
+    deploy|d)
+        # Deploy latest code
+        echo -e "${YELLOW}Deploying...${NC}"
+        "${SCRIPT_DIR}/deploy.sh" "${2:-model-playground}" "${3:-depth-anything-3}"
+        ;;
+
+    outputs|o)
+        # Open outputs folder
+        if [ "$(uname)" == "Darwin" ]; then
+            open "${SCRIPT_DIR}/outputs"
+        else
+            ls -la "${SCRIPT_DIR}/outputs"
+        fi
+        ;;
+
+    url)
+        # Print the service URL
+        echo "$SERVICE_URL"
+        ;;
+
+    clean|c)
+        # Clean up old outputs
+        OUTPUTS_DIR="${SCRIPT_DIR}/outputs"
+        if [ ! -d "$OUTPUTS_DIR" ]; then
+            echo "No outputs directory found."
+            exit 0
+        fi
+
+        COUNT=$(find "$OUTPUTS_DIR" -name "*.png" 2>/dev/null | wc -l | tr -d ' ')
+        SIZE=$(du -sh "$OUTPUTS_DIR" 2>/dev/null | cut -f1)
+
+        echo "Output files: ${COUNT} (${SIZE})"
+        echo ""
+        read -p "Delete all outputs? (y/N) " -n 1 -r
+        echo
+        if [[ $REPLY =~ ^[Yy]$ ]]; then
+            rm -rf "${OUTPUTS_DIR:?}"/*
+            echo "Cleaned."
+        else
+            echo "Cancelled."
+        fi
+        ;;
+
+    help|h|"")
+        echo -e "${GREEN}Model Playground${NC}"
+        echo ""
+        echo "Usage: ./playground <command> [args]"
+        echo ""
+        echo "Commands:"
+        echo "  run <url> [options]      Process an image"
+        echo "  params                   Show available model parameters"
+        echo "  status                   Check if service is running"
+        echo "  stats                    View usage statistics and cost info"
+        echo "  logs                     View recent logs"
+        echo "  deploy                   Deploy latest code"
+        echo "  outputs                  Open outputs folder"
+        echo "  clean                    Delete all local outputs"
+        echo "  help                     Show this help"
+        echo ""
+        echo "Quick examples:"
+        echo "  ./playground run https://picsum.photos/400/300"
+        echo "  ./playground run https://example.com/photo.jpg --colormap plasma"
+        echo "  ./playground params"
+        echo "  ./playground stats"
+        echo ""
+        ;;
+
+    *)
+        echo "Unknown command: $1"
+        echo "Run './playground help' for usage"
+        exit 1
+        ;;
+esac

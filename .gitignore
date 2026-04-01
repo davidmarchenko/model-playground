@@ -1,0 +1,45 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+.venv/
+env/
+.env
+
+# Model weights (downloaded at runtime)
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.bin
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Local outputs (use GCS for sharing)
+outputs/
+Outputs/
+
+# Large binary files
+*.ply
+*.html
+!templates/**/*.html
+
+# Claude
+.claude/
+
+# Setup checklist (contains personal paths)
+SETUP_CHECKLIST.md

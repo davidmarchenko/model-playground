@@ -1,0 +1,133 @@
+#!/bin/bash
+# Simple music generator - just run: ./generate-music "your prompt here"
+
+# Show help
+if [[ "$1" == "-h" || "$1" == "--help" || -z "$1" ]]; then
+    cat << 'EOF'
+🎵 AI Music Generator (ACE-Step 1.5)
+
+USAGE:
+    ./generate-music "your music description"
+
+EXAMPLES:
+    ./generate-music "calm piano, relaxing ambient"
+    ./generate-music "upbeat pop song, energetic" --duration 60
+    ./generate-music "jazz with saxophone" --bpm 120
+    ./generate-music "rock anthem" --lyrics "[verse] Hello world [chorus] Yeah!"
+
+OPTIONS:
+    --duration N     Length in seconds (default: 30, range: 10-600)
+    --bpm N          Tempo/beats per minute (range: 30-300)
+    --lyrics "..."   Add vocals with [verse], [chorus], [bridge] tags
+    --instrumental   No vocals, ignore lyrics
+    --quality N      1=fast/draft, 2=balanced, 3=high quality (default: 1)
+    --seed N         For reproducible results
+    --format FMT     Output format: mp3, wav, flac (default: mp3)
+    -h, --help       Show this help
+
+PROMPT TIPS:
+    • Describe genre: "jazz", "electronic", "classical", "pop", "rock"
+    • Add mood: "relaxing", "energetic", "melancholic", "uplifting"
+    • Mention instruments: "piano", "guitar", "synth", "orchestra"
+    • Combine styles: "lo-fi hip hop with jazz piano"
+
+LYRICS FORMAT:
+    [verse]
+    First verse lyrics here
+    Second line of verse
+
+    [chorus]
+    Catchy chorus lyrics
+
+    [bridge]
+    Bridge section here
+
+EOF
+    exit 0
+fi
+
+# Parse arguments
+PROMPT="$1"
+shift
+
+DURATION=30
+BPM=""
+LYRICS=""
+INSTRUMENTAL=false
+QUALITY=1
+SEED=-1
+FORMAT="mp3"
+
+while [[ $# -gt 0 ]]; do
+    case $1 in
+        --duration) DURATION="$2"; shift 2 ;;
+        --bpm) BPM="$2"; shift 2 ;;
+        --lyrics) LYRICS="$2"; shift 2 ;;
+        --instrumental) INSTRUMENTAL=true; shift ;;
+        --quality) QUALITY="$2"; shift 2 ;;
+        --seed) SEED="$2"; shift 2 ;;
+        --format) FORMAT="$2"; shift 2 ;;
+        *) shift ;;
+    esac
+done
+
+# Map quality to inference steps
+case $QUALITY in
+    1) STEPS=8 ;;
+    2) STEPS=27 ;;
+    3) STEPS=50 ;;
+    *) STEPS=8 ;;
+esac
+
+OUTPUT_DIR="$(dirname "$0")/Outputs/Music/Ace-Step-1.5"
+
+# Get service URL
+if [ -z "$SERVICE_URL" ]; then
+    SERVICE_URL=$(gcloud run services describe model-playground --region us-central1 --format 'value(status.url)' 2>/dev/null)
+fi
+
+if [ -z "$SERVICE_URL" ]; then
+    echo "Error: Could not get service URL. Set SERVICE_URL env var or check gcloud auth."
+    exit 1
+fi
+
+FILENAME="song_$(date +%Y%m%d_%H%M%S).${FORMAT}"
+OUTPUT_PATH="$OUTPUT_DIR/$FILENAME"
+
+echo "🎵 Generating: \"$PROMPT\""
+echo "   Duration: ${DURATION}s | Quality: $QUALITY ($STEPS steps)"
+[ -n "$BPM" ] && echo "   BPM: $BPM"
+[ -n "$LYRICS" ] && echo "   Lyrics: yes"
+echo ""
+
+# Build JSON payload
+JSON="{\"prompt\": \"$PROMPT\", \"duration_seconds\": $DURATION, \"inference_steps\": $STEPS, \"seed\": $SEED, \"output_format\": \"$FORMAT\""
+[ -n "$BPM" ] && JSON="$JSON, \"bpm\": $BPM"
+[ -n "$LYRICS" ] && JSON="$JSON, \"lyrics\": \"$LYRICS\""
+[ "$INSTRUMENTAL" = true ] && JSON="$JSON, \"instrumental\": true"
+JSON="$JSON}"
+
+RESPONSE=$(curl -s -X POST "$SERVICE_URL/generate-music" \
+    -H "Content-Type: application/json" \
+    -d "$JSON")
+
+# Check for error
+if echo "$RESPONSE" | jq -e '.error' > /dev/null 2>&1; then
+    echo "❌ Error: $(echo "$RESPONSE" | jq -r '.message')"
+    exit 1
+fi
+
+# Save the audio
+echo "$RESPONSE" | jq -r '.audio_data' | base64 -d > "$OUTPUT_PATH"
+
+SEED_USED=$(echo "$RESPONSE" | jq -r '.seed_used // "unknown"')
+GEN_TIME=$(echo "$RESPONSE" | jq -r '.generation_time_ms // 0' | awk '{printf "%.1f", $1/1000}')
+
+echo "✅ Saved: $OUTPUT_PATH"
+echo "   Seed: $SEED_USED (use --seed $SEED_USED to recreate)"
+echo "   Generated in ${GEN_TIME}s"
+
+# Open on Mac
+if [[ "$OSTYPE" == "darwin"* ]]; then
+    open "$OUTPUT_PATH"
+fi

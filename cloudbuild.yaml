@@ -1,0 +1,39 @@
+steps:
+  # Build with Kaniko for layer caching (faster incremental builds)
+  - name: 'gcr.io/kaniko-project/executor:latest'
+    args:
+      - '--dockerfile=Dockerfile'
+      - '--destination=us-central1-docker.pkg.dev/$PROJECT_ID/model-playground/model-playground:$COMMIT_SHA'
+      - '--destination=us-central1-docker.pkg.dev/$PROJECT_ID/model-playground/model-playground:latest'
+      - '--cache=true'
+      - '--cache-ttl=168h'
+
+  # Deploy to Cloud Run with GPU
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    entrypoint: gcloud
+    args:
+      - 'run'
+      - 'deploy'
+      - 'model-playground'
+      - '--image=us-central1-docker.pkg.dev/$PROJECT_ID/model-playground/model-playground:$COMMIT_SHA'
+      - '--region=us-central1'
+      - '--port=8080'
+      - '--memory=32Gi'
+      - '--cpu=8'
+      - '--gpu=1'
+      - '--gpu-type=nvidia-l4'
+      - '--no-gpu-zonal-redundancy'
+      - '--timeout=600'
+      - '--concurrency=1'
+      - '--no-cpu-throttling'
+      - '--min-instances=0'
+      - '--max-instances=1'
+      - '--allow-unauthenticated'
+      - '--set-env-vars=MODEL_NAME=depth-anything-3,GPU_TYPE=nvidia-l4,PYTHONUNBUFFERED=1,GCS_BUCKET=model-playground-outputs,GCS_ENABLED=true'
+      - '--set-secrets=HF_TOKEN=hf-token:latest'
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+  machineType: 'E2_HIGHCPU_8'
+
+timeout: '600s'

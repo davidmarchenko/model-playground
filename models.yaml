@@ -1,0 +1,73 @@
+# Model Registry
+#
+# To add a new model:
+#   1. Add entry here
+#   2. Run: ./add-model.sh <model-name>
+#   3. Edit the generated wrapper in models/
+#   4. Rebuild base: cd base && ./build.sh
+#   5. Deploy: ./deploy.sh <service-name> <model-name>
+#
+# After base is rebuilt, switching between models is instant (no rebuild needed)
+
+models:
+  depth-anything-3:
+    pip: "git+https://github.com/ByteDance-Seed/Depth-Anything-3.git"
+    description: "Monocular depth estimation (DA3MONO-LARGE) from ByteDance"
+    gpu_memory: "8GB"
+    model_id: "depth-anything/DA3MONO-LARGE"
+
+  depthsplat:
+    # Note: depthsplat is a research codebase, not pip-installable
+    # The /splat endpoint falls back to depth-based point cloud generation
+    description: "Depth-guided Gaussian Splatting"
+    gpu_memory: "8GB"
+    model_id: "haofeixu/depthsplat"
+
+  ace-step:
+    pip: "git+https://github.com/ace-step/ACE-Step-1.5.git"
+    description: "AI music generation from text prompts and lyrics"
+    gpu_memory: "4GB"
+    model_id: "ace-step/acestep-v15-turbo"
+
+  ri3d:
+    description: "Inpainting via fal.ai (FLUX Fill Pro or Ideogram v3)"
+    gpu_memory: "0GB (API-based)"
+    api: "fal.ai"
+    env:
+      FAL_KEY: "required"
+      FAL_INPAINT_MODEL: "flux (default) | ideogram | stub"
+
+  mvcontrol:
+    pip: "git+https://github.com/Wu-CVGL/MVControl.git"
+    description: "ControlNet-style conditioned multi-view generation"
+    gpu_memory: "16GB"
+    model_id: "wu-cvgl/mvcontrol"
+
+  segment-anything-3:
+    pip: "transformers>=4.40"
+    description: "Text-prompted concept segmentation from Meta (SAM3)"
+    gpu_memory: "8GB"
+    model_id: "facebook/sam3"
+
+  gsplat-trainer:
+    pip: "gsplat>=1.0.0"
+    description: "3DGS training from multi-view images with depth supervision"
+    gpu_memory: "8GB"
+
+  da3-gs:
+    pip: "git+https://github.com/ByteDance-Seed/Depth-Anything-3.git"
+    description: "DA3 feed-forward 3DGS from multi-view images (DA3NESTED-GIANT-LARGE)"
+    gpu_memory: "6GB"
+    model_id: "depth-anything/DA3NESTED-GIANT-LARGE"
+
+  # Example entries for future models (uncomment and rebuild base when needed):
+  #
+  # stable-diffusion-xl:
+  #   pip: "diffusers[torch]>=0.25.0"
+  #   description: "Text-to-image generation"
+  #   gpu_memory: "16GB"
+  #
+  # whisper:
+  #   pip: "openai-whisper"
+  #   description: "Speech to text"
+  #   gpu_memory: "4GB"

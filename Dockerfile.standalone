@@ -1,0 +1,79 @@
+# Standalone Dockerfile - doesn't require base image (slower, ~8-10 min)
+# Use this if you haven't built the base image yet
+
+FROM pytorch/pytorch:2.4.0-cuda12.4-cudnn9-runtime
+
+# Suppress pip warnings and prevent interactive prompts
+ENV PIP_ROOT_USER_ACTION=ignore
+ENV DEBIAN_FRONTEND=noninteractive
+ENV TZ=UTC
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    git \
+    libglib2.0-0 \
+    libgl1-mesa-glx \
+    libsm6 \
+    libxext6 \
+    libxrender1 \
+    && rm -rf /var/lib/apt/lists/*
+
+# Set working directory
+WORKDIR /app
+
+# Install Python dependencies
+RUN pip install --no-cache-dir \
+    fastapi==0.109.0 \
+    uvicorn[standard]==0.27.0 \
+    h2>=4.0.0 \
+    python-multipart==0.0.6 \
+    httpx==0.26.0 \
+    pillow==10.2.0 \
+    opencv-python-headless==4.9.0.80 \
+    numpy>=1.24.0 \
+    scipy>=1.11.0 \
+    huggingface-hub>=0.20.0 \
+    transformers>=4.36.0 \
+    accelerate>=0.25.0 \
+    safetensors>=0.4.0 \
+    einops>=0.7.0 \
+    timm>=0.9.0 \
+    xformers>=0.0.23 \
+    google-cloud-storage>=2.14.0 \
+    plyfile>=1.0.0 \
+    pytorch-lightning>=2.0.0 \
+    soundfile>=0.12.0 \
+    librosa>=0.10.0
+
+# Install Depth Anything 3 from GitHub (default model)
+# Additional models can be installed at runtime via MODEL_PIP_INSTALL env var
+RUN pip install --no-cache-dir git+https://github.com/ByteDance-Seed/Depth-Anything-3.git
+
+# Note: DepthSplat is a research codebase without pip packaging.
+# The /splat endpoint falls back to depth-based point cloud generation if unavailable.
+# For full DepthSplat support, use the base image (cd base && ./build.sh).
+
+# Note: ACE-Step for /generate-music endpoint requires Python 3.11 and has complex dependencies.
+# It's recommended to use the base image for ACE-Step support.
+# Uncomment below to attempt standalone install (may fail on some platforms):
+# RUN pip install --no-cache-dir ace-step>=1.5.0
+
+# Copy application code
+COPY . .
+
+# Script to install additional models at runtime (if MODEL_PIP_INSTALL is set)
+RUN echo '#!/bin/bash\n\
+if [ -n "$MODEL_PIP_INSTALL" ]; then\n\
+  echo "Installing additional model package: $MODEL_PIP_INSTALL"\n\
+  pip install --no-cache-dir $MODEL_PIP_INSTALL\n\
+fi\n\
+exec "$@"' > /app/entrypoint.sh && chmod +x /app/entrypoint.sh
+
+ENTRYPOINT ["/app/entrypoint.sh"]
+
+# Environment variables
+ENV MODEL_NAME=depth-anything-3
+ENV PORT=8080
+
+# Run the server
+CMD ["python", "-m", "uvicorn", "server:app", "--host", "0.0.0.0", "--port", "8080"]

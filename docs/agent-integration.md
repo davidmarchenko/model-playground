@@ -286,9 +286,9 @@ All errors return structured JSON:
 ## OpenAPI Specification
 
 Full API documentation with try-it-out interface:
-- Swagger UI: `https://your-service/docs`
-- ReDoc: `https://your-service/redoc`
-- OpenAPI JSON: `https://your-service/openapi.json`
+- Swagger UI: `https://<your-service-url>/docs`
+- ReDoc: `https://<your-service-url>/redoc`
+- OpenAPI JSON: `https://<your-service-url>/openapi.json`
 
 ## Best Practices for Agents
 

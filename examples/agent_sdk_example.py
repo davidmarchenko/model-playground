@@ -10,7 +10,7 @@ Requirements:
 
 Usage:
     export ANTHROPIC_API_KEY=your-api-key
-    export MODEL_PLAYGROUND_URL=https://your-service.run.app
+    export MODEL_PLAYGROUND_URL=https://<your-service-url>
     python agent_sdk_example.py
 """
 
@@ -22,7 +22,7 @@ from typing import Any
 from claude_agent_sdk import query, ClaudeAgentOptions, tool, create_sdk_mcp_server
 
 # Configuration
-SERVICE_URL = os.getenv("MODEL_PLAYGROUND_URL", "https://model-playground-xxx.run.app")
+SERVICE_URL = os.getenv("MODEL_PLAYGROUND_URL", "")
 
 
 # =============================================================================

@@ -37,7 +37,7 @@ except ImportError:
     exit(1)
 
 # Configuration
-SERVICE_URL = os.getenv("MODEL_PLAYGROUND_URL", "https://your-model-playground.run.app")
+SERVICE_URL = os.getenv("MODEL_PLAYGROUND_URL", "")
 TIMEOUT = 120  # seconds - models can be slow on cold start
 
 # Create the MCP server

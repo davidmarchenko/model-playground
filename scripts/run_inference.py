@@ -10,10 +10,10 @@ Examples:
     python run_inference.py https://picsum.photos/400/300
 
     # Save to specific file
-    python run_inference.py https://example.com/photo.jpg --output my_result.png
+    python run_inference.py https://picsum.photos/400/300 --output my_result.png
 
     # Get a shareable URL (uploads to GCS)
-    python run_inference.py https://example.com/photo.jpg --url
+    python run_inference.py https://picsum.photos/400/300 --url
 """
 
 import argparse
@@ -24,7 +24,7 @@ from datetime import datetime
 from pathlib import Path
 
 # Configuration
-DEFAULT_SERVICE_URL = "https://your-model-playground.run.app"
+DEFAULT_SERVICE_URL = os.getenv("MODEL_PLAYGROUND_URL", "")
 
 def parse_params(params_str: str) -> dict:
     """Parse comma-separated key=value params into a dict."""

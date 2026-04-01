@@ -3,8 +3,15 @@
 # Simple command interface for Model Playground
 # Usage: ./playground <command> [args]
 
-SERVICE_URL="https://your-model-playground.run.app"
+SERVICE_URL="${MODEL_PLAYGROUND_URL:-}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+if [ -z "$SERVICE_URL" ]; then
+    echo "Error: MODEL_PLAYGROUND_URL is not set."
+    echo "Set it to your deployed service URL:"
+    echo "  export MODEL_PLAYGROUND_URL=https://<your-cloud-run-url>"
+    exit 1
+fi
 
 # Colors
 GREEN='\033[0;32m'
@@ -27,9 +34,9 @@ case "$1" in
             echo ""
             echo "Examples:"
             echo "  ./playground run https://picsum.photos/400/300"
-            echo "  ./playground run https://example.com/photo.jpg -o result.png"
-            echo "  ./playground run https://example.com/photo.jpg --colormap plasma"
-            echo "  ./playground run https://example.com/photo.jpg --invert --colormap viridis"
+            echo "  ./playground run https://picsum.photos/400/300 -o result.png"
+            echo "  ./playground run https://picsum.photos/400/300 --colormap plasma"
+            echo "  ./playground run https://picsum.photos/400/300 --invert --colormap viridis"
             exit 1
         fi
 
@@ -123,8 +130,8 @@ for p in data.get('parameters', []):
 
         echo -e "${CYAN}Examples:${NC}"
         echo "  ./playground run https://picsum.photos/400/300 --colormap plasma"
-        echo "  ./playground run https://example.com/photo.jpg --invert"
-        echo "  ./playground run https://example.com/photo.jpg --max-size 256 --colormap viridis"
+        echo "  ./playground run https://picsum.photos/400/300 --invert"
+        echo "  ./playground run https://picsum.photos/400/300 --max-size 256 --colormap viridis"
         ;;
 
     status|s)
@@ -252,7 +259,7 @@ if d.get('recent_requests'):
         echo ""
         echo "Quick examples:"
         echo "  ./playground run https://picsum.photos/400/300"
-        echo "  ./playground run https://example.com/photo.jpg --colormap plasma"
+        echo "  ./playground run https://picsum.photos/400/300 --colormap plasma"
         echo "  ./playground params"
         echo "  ./playground stats"
         echo ""

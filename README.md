@@ -26,14 +26,14 @@ The `./playground` command provides a simple interface:
 
 ```bash
 # Run inference on an image
-./playground run https://example.com/photo.jpg
+./playground run https://picsum.photos/400/300
 
 # With parameters (run './playground params' to see options)
-./playground run https://example.com/photo.jpg --colormap plasma
-./playground run https://example.com/photo.jpg --colormap viridis --invert
+./playground run https://picsum.photos/400/300 --colormap plasma
+./playground run https://picsum.photos/400/300 --colormap viridis --invert
 
 # Save to specific file
-./playground run https://example.com/photo.jpg -o my_result.png
+./playground run https://picsum.photos/400/300 -o my_result.png
 
 # Other commands
 ./playground params      # Show available model parameters
@@ -188,15 +188,15 @@ When enabled, clients must include the `X-API-Key` header:
 
 ```bash
 # Without auth (default)
-curl -X POST https://your-service/predict \
+curl -X POST https://<your-service-url>/predict \
   -H "Content-Type: application/json" \
-  -d '{"image_url": "https://example.com/image.jpg"}'
+  -d '{"image_url": "https://picsum.photos/400/300"}'
 
 # With auth enabled
-curl -X POST https://your-service/predict \
+curl -X POST https://<your-service-url>/predict \
   -H "Content-Type: application/json" \
   -H "X-API-Key: your-secret-key" \
-  -d '{"image_url": "https://example.com/image.jpg"}'
+  -d '{"image_url": "https://picsum.photos/400/300"}'
 ```
 
 **Protected endpoints:** `/predict`, `/stitch`, `/splat`, `/generate-music`, `/ri3d/repair`, `/ri3d/inpaint`, `/mvcontrol/generate`, `/warmup`
@@ -268,7 +268,7 @@ pip install claude-agent-sdk aiohttp
 
 # Run the example
 export ANTHROPIC_API_KEY=your-api-key
-export MODEL_PLAYGROUND_URL=https://your-service.run.app
+export MODEL_PLAYGROUND_URL=https://<your-service-url>
 python examples/agent_sdk_example.py
 ```
 
@@ -295,7 +295,7 @@ Claude Code can then use tools like `run_depth_estimation`, `get_model_status`, 
 
 ### Direct API
 
-- **OpenAPI docs**: `https://your-service/docs`
+- **OpenAPI docs**: Available at `/docs` on your deployed service
 - **Structured errors**: All errors include `code`, `message`, `suggestion`
 - **Model guide**: `GET /model/guide` returns use cases, parameter explanations, and limitations
 - **Parameter discovery**: `GET /params` returns available options
@@ -326,17 +326,17 @@ See [docs/agent-integration.md](docs/agent-integration.md) for full integration 
 
 ```bash
 # Basic inference
-curl -X POST https://your-service-url/predict \
+curl -X POST https://<your-service-url>/predict \
   -H "Content-Type: application/json" \
-  -d '{"image_url": "https://example.com/image.jpg"}'
+  -d '{"image_url": "https://picsum.photos/400/300"}'
 
 # With parameters
-curl -X POST https://your-service-url/predict \
+curl -X POST https://<your-service-url>/predict \
   -H "Content-Type: application/json" \
-  -d '{"image_url": "https://example.com/image.jpg", "params": {"colormap": "plasma", "invert": true}}'
+  -d '{"image_url": "https://picsum.photos/400/300", "params": {"colormap": "plasma", "invert": true}}'
 
 # Get available parameters
-curl https://your-service-url/params
+curl https://<your-service-url>/params
 ```
 
 ## Music Generation (ACE-Step 1.5)
@@ -582,7 +582,7 @@ When the server is running, the full pipeline chains `/predict` → `/splat`:
 
 ```bash
 # POST /splat with tiles + depth maps
-curl -X POST https://your-service-url/splat \
+curl -X POST https://<your-service-url>/splat \
   -H "Content-Type: application/json" \
   -d '{
     "tiles": [{"data": "<base64 RGB>", "depth": "<base64 depth>", "row": 0, "col": 0}],
